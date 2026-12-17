@@ -33,3 +33,5 @@ run-logs/
 reports/
 **/rbnx-build/
 **/rbnx-boot/
+
+**/*.local.json

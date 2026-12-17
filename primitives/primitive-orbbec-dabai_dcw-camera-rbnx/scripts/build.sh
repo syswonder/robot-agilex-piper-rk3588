@@ -42,10 +42,10 @@ colcon build --symlink-install \
     --cmake-args -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Release
 cd "$PKG"
 
-FLAGS=(--out-dir "$PKG/rbnx-build/codegen")
-[[ "$CLEAN" == "1" ]] && FLAGS+=(--clean)
-echo "[orbbec_camera/build] rbnx codegen ${FLAGS[*]}"
-rbnx codegen -p "$PKG" "${FLAGS[@]}"
-
+PYTHON="$PKG/rbnx-build/venv/bin/python"
+if [[ ! -x "$PYTHON" ]]; then
+    uv venv --python /usr/bin/python3 --system-site-packages "$PKG/rbnx-build/venv"
+fi
+uv pip install --python "$PYTHON" -r "$PKG/requirements.txt" "$(rbnx path robonix-api)"
+RBNX_CODEGEN_PYTHON="$PYTHON" rbnx codegen -p "$PKG" --mcp
 touch "$PKG/rbnx-build/.rbnx-built"
-echo "[orbbec_camera/build] done."

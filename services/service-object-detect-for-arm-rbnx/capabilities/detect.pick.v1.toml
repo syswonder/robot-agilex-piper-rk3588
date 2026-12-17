@@ -1,0 +1,11 @@
+[contract]
+id = "robonix/service/perception/object_detect_for_arm/detect"
+version = "1"
+kind = "service"
+idl = "pick_pilot/srv/Exchange.srv"
+
+[mode]
+type = "rpc"
+
+[semantics]
+user_invocable = false

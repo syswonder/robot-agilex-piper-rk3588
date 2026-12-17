@@ -1,0 +1,10 @@
+string run_id
+string request_id
+---
+bool ok
+string message
+bool known
+string run_id
+string request_id
+string state
+string outcome

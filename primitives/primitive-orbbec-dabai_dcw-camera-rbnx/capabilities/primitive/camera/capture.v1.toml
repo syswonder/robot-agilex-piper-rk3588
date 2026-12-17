@@ -1,0 +1,8 @@
+[contract]
+id = "robonix/primitive/camera/capture"
+version = "1"
+kind = "primitive"
+idl = "piper_camera/srv/Capture.srv"
+
+[mode]
+type = "rpc"

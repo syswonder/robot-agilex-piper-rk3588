@@ -1,0 +1,14 @@
+
+---
+bool ok
+string message
+string instance_id
+string configuration_revision
+string base_frame_id
+string controlled_frame_id
+string[] joint_names
+float64[] lower_limits_rad
+float64[] upper_limits_rad
+string[] operations
+string[] path_types
+string enable_policy

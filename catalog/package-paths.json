@@ -4,10 +4,10 @@
   "primitives/primitive-agilex-piper-description-rbnx",
   "primitives/primitive-audio-mic-rbnx",
   "primitives/primitive-audio-client-bridge-rbnx",
-  "services/service-object-detect-rbnx",
-  "services/service-grasp-pose-rbnx",
-  "services/service-roboarm-ik-rbnx",
   "services/service-speech",
-  "skills/skill-pick-vertical-grasp-piper-rbnx",
-  "yolo_npu"
+  "yolo_npu",
+  "services/service-object-detect-for-arm-rbnx",
+  "services/service-grasp-planning-rbnx",
+  "services/service-arm-manipulation-rbnx",
+  "skills/skill-pick-rbnx"
 ]

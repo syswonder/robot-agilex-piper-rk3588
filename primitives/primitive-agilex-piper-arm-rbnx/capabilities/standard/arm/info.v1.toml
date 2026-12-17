@@ -1,0 +1,8 @@
+[contract]
+id = "robonix/primitive/arm/info"
+version = "1"
+kind = "primitive"
+idl = "piper_standard/srv/GetArmInfo.srv"
+
+[mode]
+type = "rpc"

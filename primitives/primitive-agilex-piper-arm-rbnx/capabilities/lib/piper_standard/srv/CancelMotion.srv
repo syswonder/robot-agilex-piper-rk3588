@@ -1,0 +1,8 @@
+string run_id
+string request_id
+---
+bool ok
+string message
+bool accepted
+bool stopped
+string state

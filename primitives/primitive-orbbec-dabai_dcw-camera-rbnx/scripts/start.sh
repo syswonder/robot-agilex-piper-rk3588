@@ -76,4 +76,4 @@ fi
 # robonix_api's stack-walk fallback) still finds atlas_pb2.
 export PYTHONPATH="$PKG/rbnx-build/codegen/proto_gen:${PYTHONPATH:-}"
 
-exec python3 -m orbbec_camera.main
+exec "$PKG/rbnx-build/venv/bin/python" -m orbbec_camera.main

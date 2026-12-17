@@ -1,0 +1,6 @@
+
+---
+bool ok
+string message
+piper_standard/GripperState state
+string[] faults

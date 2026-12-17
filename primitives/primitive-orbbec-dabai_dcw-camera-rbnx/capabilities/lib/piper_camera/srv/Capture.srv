@@ -1,0 +1,12 @@
+bool require_depth
+---
+bool ok
+string message
+string sensor_id
+string sample_id
+string calibration_revision
+float64 age_s
+float64 timestamp_uncertainty_s
+piper_camera/ImageBundle images
+sensor_msgs/CameraInfo camera_info
+bool depth_valid

@@ -1,93 +1,93 @@
-# AgileX Piper 6-DoF arm primitive (Stage 2 of grasp pipeline migration).
-#
-# Wraps the upstream `piper_ros` driver (vendored under
-# src/piper, src/piper_msgs, src/graspnet_msgs) which talks to the
-# Piper arm's CAN bus via piper_sdk. The CAN interface name
-# (can_piper, can0, whatever the host calls it) is config-driven via
-# `can_port:`. The package never hardcodes the device name, so a
-# deploy stays a single config file.
-#
-# Owns the `primitive/arm/*` namespace.
-#
-# Lifecycle (Robonix developer guide §5):
-#   CMD_INIT     -> on_init: light cfg validation only.
-#   CMD_ACTIVATE -> on_activate: optionally bring up the CAN interface
-#                   (auto_can_setup), spawn start_single_piper.launch.py,
-#                   wait for first /<ns>/joint_states_single message,
-#                   atlas-declare arm/joint_states + arm/joint_command +
-#                   arm/end_pose + arm/pos_command + arm/arm_status.
-#   CMD_DEACTIVATE / CMD_SHUTDOWN -> kill piper subprocess. Idempotent.
-#
-# Capability surface (mode = abstract pattern, transport = wire):
-#   primitive/arm/driver         mode=rpc        transport=gRPC  (auto-declared by framework)
-#   primitive/arm/joint_states   mode=topic_out  transport=ROS2  sensor_msgs/JointState
-#   primitive/arm/joint_command  mode=topic_in   transport=ROS2  sensor_msgs/JointState
-#                                                                (driver subscribes; consumers publish)
-#   primitive/arm/end_pose       mode=topic_out  transport=ROS2  geometry_msgs/Pose
-#   primitive/arm/pos_command    mode=topic_in   transport=ROS2  geometry_msgs/Pose
-#                                                                (driver subscribes; consumers publish)
-#   primitive/arm/arm_status     mode=topic_out  transport=ROS2  piper_msgs/PiperStatusMsg
-#                                                                (Piper-specific, vendor extension)
-#
-# Contract sourcing:
-#   - The FOUR standard contracts (driver / joint_states / joint_command /
-#     end_pose / pos_command) are aligned with robonix's global
-#     capabilities/primitive/arm/*.v1.toml and are kept byte-compatible
-#     with them so a future consolidation is a no-op.
-#   - `arm_status` is a Piper-specific vendor extension and remains
-#     package-local. Its IDL piper_msgs/PiperStatusMsg.msg is shipped
-#     under capabilities/lib/piper_msgs/msg/.
-#
-# CAN setup — TWO paths (see scripts/can_activate.sh + README):
-#   default: assume can_port already exists on the host. Same approach
-#            as ranger_chassis_rbnx — the operator is expected to run
-#            `bash scripts/can_activate.sh can_piper 1000000 <usb_addr>`
-#            once before `rbnx boot`. This is hardware-stable on a
-#            Jetson where USB-CAN paths are persistent through udev.
-#   opt-in : set `auto_can_setup: true` in config + arrange passwordless
-#            sudo for the operator. on_activate will then run
-#            scripts/can_activate.sh itself. NOT recommended for prod;
-#            useful for dev laptops where the USB path shifts.
-#
-# Config (passed via `Driver(CMD_INIT, config_json)`):
-#   can_port             default "can_piper"   — CAN interface name
-#   can_bitrate          default 1000000
-#   can_usb_address      default ""            — pin to specific USB-CAN when multiple
-#   auto_can_setup       default false         — run scripts/can_activate.sh in on_activate (sudo)
-#   auto_enable          default true          — pass to start_single_piper auto_enable arg
-#   gripper_exist        default true
-#   gripper_val_mutiple  default 2             — yes, "mutiple" matches the upstream typo
-#   arm_namespace        default "/arm"        — ROS namespace of the spawned node
-#   joint_states_topic   default "/<arm_namespace>/joint_states_single"
-#   joint_command_topic  default "/<arm_namespace>/joint_command"
-#   arm_status_topic     default "/<arm_namespace>/arm_status"
-#   end_pose_topic       default "/<arm_namespace>/end_pose"
-#   pos_command_topic    default "/<arm_namespace>/pos_command"
-#   sentinel_timeout_s   default 30.0
 manifestVersion: 1
-
 package:
   name: robonix.primitive.agilex.piper.arm.piper_rk3588
-  version: 0.1.0
+  version: 0.2.0
   vendor: robonix
-  description: AgileX Piper 6-DoF arm primitive — declares joint_states / joint_command / end_pose / pos_command / arm_status.
-  license: Apache-2.0
-  tags: [primitive, arm, agilex, piper, ros2]
-  maintainers: ["lhw2002426 <lhw2002426@users.noreply.github.com>"]
-
+  description: Serial-bound Piper arm and gripper with standard measured RPCs
+  license: Apache-2.0 AND MulanPSL-2.0
+  tags:
+  - primitive
+  - arm
+  - agilex
+  - piper
+  - ros2
+  maintainers:
+  - lhw2002426 <lhw2002426@users.noreply.github.com>
 build: bash scripts/build.sh
 start: bash scripts/start.sh
-
 capabilities:
-  - name: robonix/primitive/arm/driver
-    transport: grpc
-  - name: robonix/primitive/arm/joint_states
-    transport: ros2
-  - name: robonix/primitive/arm/joint_command
-    transport: ros2
-  - name: robonix/primitive/arm/end_pose
-    transport: ros2
-  - name: robonix/primitive/arm/pos_command
-    transport: ros2
-  - name: robonix/primitive/arm/arm_status
-    transport: ros2
+- name: robonix/primitive/arm/arm_capabilities
+  path: capabilities/primitive/arm/arm_capabilities.v1.toml
+  transport: mcp
+- name: robonix/primitive/arm/state_snapshot
+  path: capabilities/primitive/arm/state_snapshot.v1.toml
+  transport: mcp
+- name: robonix/primitive/arm/ensure_enabled
+  path: capabilities/primitive/arm/ensure_enabled.v1.toml
+  transport: mcp
+- name: robonix/primitive/arm/stop_motion
+  path: capabilities/primitive/arm/stop_motion.v1.toml
+  transport: mcp
+- name: robonix/primitive/arm/check_pose
+  path: capabilities/primitive/arm/check_pose.v1.toml
+  transport: mcp
+- name: robonix/primitive/arm/native_move_pose
+  path: capabilities/primitive/arm/native_move_pose.v1.toml
+  transport: mcp
+- name: robonix/primitive/arm/native_move_joints
+  path: capabilities/primitive/arm/native_move_joints.v1.toml
+  transport: mcp
+- name: robonix/primitive/arm/native_motion_status
+  path: capabilities/primitive/arm/native_motion_status.v1.toml
+  transport: mcp
+- name: robonix/primitive/gripper/state_snapshot
+  path: capabilities/primitive/gripper/state_snapshot.v1.toml
+  transport: mcp
+- name: robonix/primitive/gripper/info
+  path: capabilities/primitive/gripper/info.v1.toml
+  transport: mcp
+- name: robonix/primitive/gripper/grip
+  path: capabilities/primitive/gripper/grip.v1.toml
+  transport: mcp
+- name: robonix/primitive/gripper/open
+  path: capabilities/primitive/gripper/open.v1.toml
+  transport: mcp
+- name: robonix/primitive/arm/info
+  path: capabilities/standard/arm/info.v1.toml
+  transport: grpc
+- name: robonix/primitive/arm/get_state
+  path: capabilities/standard/arm/get_state.v1.toml
+  transport: grpc
+- name: robonix/primitive/arm/enable
+  path: capabilities/standard/arm/enable.v1.toml
+  transport: grpc
+- name: robonix/primitive/arm/solve_ik
+  path: capabilities/standard/arm/solve_ik.v1.toml
+  transport: grpc
+- name: robonix/primitive/arm/stop
+  path: capabilities/standard/arm/stop.v1.toml
+  transport: grpc
+- name: robonix/primitive/arm/move_pose
+  path: capabilities/standard/arm/move_pose.v1.toml
+  transport: grpc
+- name: robonix/primitive/arm/move_joints
+  path: capabilities/standard/arm/move_joints.v1.toml
+  transport: grpc
+- name: robonix/primitive/arm/move_pose/status
+  path: capabilities/standard/arm/move_pose/status.v1.toml
+  transport: grpc
+- name: robonix/primitive/arm/move_pose/cancel
+  path: capabilities/standard/arm/move_pose/cancel.v1.toml
+  transport: grpc
+- name: robonix/primitive/arm/move_joints/status
+  path: capabilities/standard/arm/move_joints/status.v1.toml
+  transport: grpc
+- name: robonix/primitive/arm/move_joints/cancel
+  path: capabilities/standard/arm/move_joints/cancel.v1.toml
+  transport: grpc
+- name: robonix/primitive/gripper/get_state
+  path: capabilities/standard/gripper/get_state.v1.toml
+  transport: grpc
+- name: robonix/primitive/arm/joint_states
+  path: capabilities/primitive/arm/joint_states.v1.toml
+  transport: ros2

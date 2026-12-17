@@ -1,0 +1,5 @@
+
+---
+bool ok
+string message
+piper_standard/ArmState state

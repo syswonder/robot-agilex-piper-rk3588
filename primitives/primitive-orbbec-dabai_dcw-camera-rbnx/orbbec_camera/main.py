@@ -100,6 +100,10 @@ orbbec_camera = Primitive(
     id=_INSTANCE_ID,
     namespace="robonix/primitive/camera",
 )
+# Bootstrap the MCP endpoint before Primitive.run(); activation later
+# starts the ROS subscriptions and declares the snapshot capabilities.
+from . import pick_camera
+orbbec_camera.use_mcp_app(pick_camera.app)
 
 _pkg_root: Path = Path(__file__).resolve().parent.parent
 
@@ -107,6 +111,7 @@ _pkg_root: Path = Path(__file__).resolve().parent.parent
 # on_deactivate / on_shutdown. Module-level so the kill helper is
 # reachable from every lifecycle callback.
 _orbbec_proc: Optional[subprocess.Popen] = None
+_pick_camera_executor = None
 _resolved_cfg: Optional[dict[str, Any]] = None
 
 
@@ -260,6 +265,7 @@ def init(cfg: dict):
 
 @orbbec_camera.on_activate
 def activate():
+    global _pick_camera_executor
     """INACTIVE → ACTIVE. Spawn dabai_dcw.launch.py, wait for the
     first RGB frame as proof the pipeline is live, then atlas-declare
     the three topic_out streams.
@@ -329,6 +335,20 @@ def activate():
         _kill_orbbec()
         return Err(f"declare_ros2_topic failed: {e}")
 
+    try:
+        from . import pick_camera
+        _pick_camera_executor = pick_camera.initialize(orbbec_camera, cfg)
+        pick_camera.register(orbbec_camera)
+    except Exception as e:  # noqa: BLE001
+        try:
+            from . import pick_camera
+            pick_camera.close()
+        except Exception:
+            pass
+        _pick_camera_executor = None
+        _kill_orbbec()
+        return Err(f"calibrated snapshot setup failed: {e}")
+
     log.info("CMD_ACTIVATE ok: rgb=%s depth=%s camera_info=%s",
              rgb_topic, depth_topic, camera_info_topic)
     return Ok()
@@ -336,7 +356,14 @@ def activate():
 
 @orbbec_camera.on_deactivate
 def deactivate():
-    """ACTIVE → INACTIVE. Kill the orbbec subprocess. Idempotent."""
+    """ACTIVE → INACTIVE. Release snapshot subscriptions and camera."""
+    global _pick_camera_executor
+    try:
+        from . import pick_camera
+        pick_camera.close(_pick_camera_executor)
+    except Exception as e:
+        log.warning("snapshot shutdown: %s", e)
+    _pick_camera_executor = None
     _kill_orbbec()
     log.info("CMD_DEACTIVATE ok")
     return Ok()
@@ -344,7 +371,14 @@ def deactivate():
 
 @orbbec_camera.on_shutdown
 def shutdown():
-    """any → TERMINATED. Last-chance kill. Idempotent w/ on_deactivate."""
+    """any → TERMINATED. Last-chance release. Idempotent."""
+    global _pick_camera_executor
+    try:
+        from . import pick_camera
+        pick_camera.close(_pick_camera_executor)
+    except Exception:
+        pass
+    _pick_camera_executor = None
     _kill_orbbec()
     return Ok()
 
