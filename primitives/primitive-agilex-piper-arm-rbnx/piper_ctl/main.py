@@ -93,27 +93,37 @@ def _bool_arg(v: Any) -> str:
     return "True" if bool(v) else "False"
 
 
-def _find_gs_usb_can() -> Optional[str]:
-    """Dynamically find the USB-CAN adapter's interface (gs_usb).
+def _find_gs_usb_can(can_usb_serial: str = "") -> Optional[str]:
+    """Find a USB-CAN interface, optionally pinned to its USB serial.
 
-    The adapter's netdev links to a USB device in sysfs, while the Jetson
-    platform MTT-CAN controllers link to `platform/bus@0/...mttcan`. The
-    interface NAME drifts across reboots (can0/can4/...), so identifying it
-    by driver topology instead of hardcoding the name is what makes boot
-    self-sufficient. Returns the interface name (e.g. "can4") or None.
+    CAN netdev names are enumeration-order dependent. When a serial is
+    configured, walk each gs_usb device's sysfs ancestry and require an exact
+    USB serial match; never fall back to another adapter if it is absent.
     """
     import glob
     try:
         candidates = sorted(glob.glob("/sys/class/net/can*"))
     except Exception:  # noqa: BLE001
         return None
-    for path in candidates:
+    wanted = can_usb_serial.strip()
+    for interface_path in candidates:
         try:
-            dev = os.path.realpath(os.path.join(path, "device"))
+            dev = os.path.realpath(os.path.join(interface_path, "device"))
         except OSError:
             continue
-        if "usb" in dev.lower():
-            return os.path.basename(path)
+        if "usb" not in dev.lower():
+            continue
+        if not wanted:
+            return os.path.basename(interface_path)
+        parent = Path(dev)
+        for ancestor in (parent, *parent.parents):
+            serial_file = ancestor / "serial"
+            try:
+                serial = serial_file.read_text().strip()
+            except OSError:
+                continue
+            if serial == wanted:
+                return os.path.basename(interface_path)
     return None
 
 
@@ -384,7 +394,13 @@ def activate():
     # the found interface — a DOWN link surfaces later as the usual
     # "no JointState" timeout with a clear cause.
     if bool(cfg.get("auto_can_setup", False)):
-        found = _find_gs_usb_can()
+        usb_serial = str(cfg.get("can_usb_serial", "")).strip()
+        found = _find_gs_usb_can(usb_serial)
+        if found is None and usb_serial:
+            return Err(
+                "USB-CAN adapter serial %s not found; refusing to select another arm"
+                % usb_serial
+            )
         if found is not None:
             bitrate = int(cfg.get("can_bitrate", 1000000))
             cfg["can_port"] = found

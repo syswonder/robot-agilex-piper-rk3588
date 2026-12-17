@@ -1,0 +1,6 @@
+# 放入机器人部署清单相应组件的 config 块；不包含标定、设备地址或凭据。
+config:
+  arm_provider_id: arm
+  arm_state_max_age_s: 2.0  # (0, 10] seconds; standard arm acquisition time
+  motion_state_path: rbnx-boot/motion/requests.json
+  workcell_path: config/manipulation/workcell.yaml

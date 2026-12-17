@@ -1,0 +1,8 @@
+[contract]
+id = "robonix/primitive/arm/move_joints"
+version = "1"
+kind = "primitive"
+idl = "piper_standard/srv/MoveJoints.srv"
+
+[mode]
+type = "rpc"

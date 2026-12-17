@@ -139,8 +139,9 @@ if [[ "$USE_JETSON_TORCH" == "1" && "${SPEECH_SKIP_JETSON_TORCH:-}" != "1" ]]; t
 fi
 
 # ── 3. Codegen (.proto + grpc stubs → rbnx-build/codegen/) ──────────────────
+uv pip install --python "$VENV/bin/python" "$(rbnx path robonix-api)"
 echo "[build] rbnx codegen"
-PATH="$PKG/$VENV/bin:$PATH" rbnx codegen --mcp -p "$PKG"
+RBNX_CODEGEN_PYTHON="$PKG/$VENV/bin/python" rbnx codegen --mcp -p "$PKG"
 
 # The service imports both gRPC stubs (`speech_pb2*`) and MCP dataclasses
 # (`speech_mcp`) at startup. Verify both generated Python roots now so a

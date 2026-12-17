@@ -1,0 +1,18 @@
+# 放入机器人部署清单相应组件的 config 块；不包含标定、设备地址或凭据。
+config:
+  camera_protocol: standard
+  camera_provider_id: scene_camera
+  workcell_path: config/manipulation/workcell.yaml
+  backend: vlm
+  max_frame_age_s: 3.0
+  clock_skew_tolerance_s: 0.5
+  vlm_timeout_s: 30.0
+  min_confidence: 0.5
+  yolo_model_path: ''
+  yolo_class_aliases_json: '{}'
+  # YOLO only: multiple of 32; match exported ONNX input/training resolution.
+  yolo_imgsz: 1024
+  yolo_iou: 0.45
+  # [] for full image, otherwise ORIGINAL-image [x0,y0,x1,y1]; restored before calibration.
+  yolo_roi_px: []
+  selection: unique

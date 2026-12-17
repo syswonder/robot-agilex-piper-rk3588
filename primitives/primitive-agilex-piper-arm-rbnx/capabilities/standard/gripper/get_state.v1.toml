@@ -1,0 +1,9 @@
+[contract]
+id = "robonix/primitive/gripper/get_state"
+version = "1"
+kind = "primitive"
+idl = "piper_standard/srv/GetGripperState.srv"
+cross_namespace = true
+
+[mode]
+type = "rpc"

@@ -1,0 +1,8 @@
+[contract]
+id = "robonix/primitive/arm/solve_ik"
+version = "1"
+kind = "primitive"
+idl = "piper_standard/srv/SolveIK.srv"
+
+[mode]
+type = "rpc"

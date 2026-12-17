@@ -1,0 +1,8 @@
+[contract]
+id = "robonix/service/perception/object_detect/detect_object"
+version = "2"
+kind = "service"
+idl = "object_observation/srv/DetectObject.srv"
+cross_namespace = true
+[mode]
+type = "rpc"

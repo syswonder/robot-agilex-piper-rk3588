@@ -126,7 +126,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 #   registering with atlas"). The older image escaped this only because it was
 #   built back when mcp 1.x was still what pip picked.
 RUN pip3 install --no-cache-dir --timeout 120 --retries 5 \
-    grpcio-tools "eclipse-zenoh>=1.2,<2" \
+    "grpcio-tools==1.76.0" "eclipse-zenoh>=1.2,<2" \
     "numpy==1.26.4" "setuptools>=77,<80" openai "fastmcp<4" "mcp<2" "piper_sdk==0.6.1" \
     "scipy==1.15.3" kinpy
 
@@ -190,7 +190,7 @@ WORKDIR /root/workspace
 # 因此源码与编译产物都放 /opt/robonix（系统级位置，不与挂载冲突）。
 ENV CARGO_TARGET_DIR=/opt/robonix/build/target
 COPY vendor/robonix /opt/robonix/src
-RUN cargo build --release --manifest-path /opt/robonix/src/Cargo.toml
+RUN cargo build --release --locked --manifest-path /opt/robonix/src/Cargo.toml
 
 # rbnx + 5 个 Rust 系统组件产物都在 $CARGO_TARGET_DIR/release；加进 PATH，
 # 这样即使绕过 entrypoint（直接 docker exec）也能用 rbnx。
@@ -199,3 +199,4 @@ ENV PATH=/opt/robonix/build/target/release:$PATH
 # 注册 robonix 源码路径（写 ~/.robonix/config.yaml）。源码位置在镜像里固定，
 # 所以这一步在构建期做即可 —— 镜像自洽：不经 entrypoint 也能 `rbnx path ...`。
 RUN rbnx setup /opt/robonix/src
+RUN pip3 install --no-cache-dir /opt/robonix/src/pylib/robonix-api

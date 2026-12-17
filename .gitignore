@@ -64,3 +64,7 @@ tools/calibration/piper/Log/OrbbecSDK.log.txt
 primitives/primitive-orbbec-dabai_dcw-camera-rbnx/log.txt
 services/service-roboarm-ik-rbnx/core.*
 skills/skill-pick-vertical-grasp-piper-rbnx/core.*
+
+*.local.json
+Log/
+*.log

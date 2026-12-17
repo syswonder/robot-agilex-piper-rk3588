@@ -1,0 +1,5 @@
+bool opening_width_valid
+float64 opening_width_m
+uint32 grasp_state
+builtin_interfaces/Time stamp
+uint32 motion_state

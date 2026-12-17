@@ -1,0 +1,28 @@
+manifestVersion: 1
+package:
+  name: robonix.service.object_detect_for_arm
+  version: 0.3.0
+  description: Arm-oriented target detection and calibrated base-frame localization
+    from camera primitives.
+  tags:
+  - service
+  - manipulation
+  - arm
+  - perception
+  maintainers:
+  - Chenyantt <101006730+Chenyantt@users.noreply.github.com>
+  license: MIT
+build: bash scripts/build.sh
+start: bash scripts/start.sh
+capabilities:
+- name: robonix/service/perception/object_detect_for_arm/detect
+  path: capabilities/detect.pick.v1.toml
+  transport: mcp
+- name: robonix/service/perception/object_detect/detect_object
+  path: capabilities/canonical/detect_object.v2.toml
+  transport: mcp
+- name: robonix/service/perception/object_detect/verify
+  path: capabilities/canonical/verify.v2.toml
+  transport: mcp
+# The configured camera protocol determines the required Atlas contract.
+# A planar RGB source need not publish camera/capture.

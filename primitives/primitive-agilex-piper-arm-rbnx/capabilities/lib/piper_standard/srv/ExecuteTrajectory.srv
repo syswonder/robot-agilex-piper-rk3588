@@ -1,0 +1,13 @@
+string request_id
+float64 deadline_unix_s
+string expected_instance_id
+string expected_configuration_revision
+trajectory_msgs/JointTrajectory trajectory
+float64 speed_scale
+---
+bool ok
+string message
+bool accepted
+string run_id
+string state
+string outcome

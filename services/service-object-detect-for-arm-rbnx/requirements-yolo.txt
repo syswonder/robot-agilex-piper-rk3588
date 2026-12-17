@@ -1,0 +1,2 @@
+# Install into the object detection service environment.
+ultralytics>=8.3,<9

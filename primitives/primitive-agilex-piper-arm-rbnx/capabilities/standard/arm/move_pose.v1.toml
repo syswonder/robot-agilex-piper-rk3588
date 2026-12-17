@@ -1,0 +1,8 @@
+[contract]
+id = "robonix/primitive/arm/move_pose"
+version = "1"
+kind = "primitive"
+idl = "piper_standard/srv/MovePose.srv"
+
+[mode]
+type = "rpc"

@@ -1,0 +1,8 @@
+
+---
+bool ok
+string message
+bool accepted
+bool stopped
+bool stationary_confirmed
+bool queue_cleared
