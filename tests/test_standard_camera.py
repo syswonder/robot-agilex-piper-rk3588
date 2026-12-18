@@ -12,7 +12,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / 'primitives/primitive-orbbec-dabai_dcw-camera-rbnx'),
-               str(ROOT / 'services/service-object-detect-for-arm-rbnx')]
+               str(ROOT / 'rbnx-boot/cache/service-object-detect-for-arm-rbnx')]
 from orbbec_camera import pick_camera
 from rbnx_object_detect_for_arm.images import calibrated_image
 

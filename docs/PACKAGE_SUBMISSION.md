@@ -2,13 +2,16 @@
 
 Keep the existing name `robonix.robot.agilex.piper_rk3588`, source repository
 https://github.com/syswonder/robot-agilex-piper-rk3588 and root
-`robonix_manifest.yaml`. This update is version 0.3.0 of the existing body.
+`robonix_manifest.yaml`. This update is version 0.3.1 of the existing body.
 
-Generic manipulation packages are whole-robot source dependencies, included
-unmodified with original names and licenses. Do not create Piper forks of them.
-`catalog/publication.json` allows the new packages and removes the legacy chain.
-`catalog/package-paths.json` lists export dependencies; `catalog/upstream-lock.json`
-pins their source. CI uses the runtime revision in `vendor/PINS.md`.
+Generic manipulation packages use the Nova2-style `url` + `branch` remote
+dependencies, with original names and licenses. No copied generic source or Piper
+forks are published. `catalog/publication.json` and `catalog/package-paths.json`
+list only bundled packages; the four remote URLs must resolve to entries in the
+pinned official catalog snapshot (`catalog/dependency-index.yaml`, commit
+`d40b7a7164a93324156bbaa7cbd864bf0cf45ad2`). `catalog/upstream-lock.json` records tested commits for
+provenance; `main` is not a fixed commit pin. CI uses the runtime revision in
+`vendor/PINS.md`.
 
 ## Checks
 
@@ -42,7 +45,8 @@ PYTHONPATH=primitives/primitive-agilex-piper-arm-rbnx/rbnx-build/codegen/proto_g
 ```
 
 Camera tests also need `/opt/ros/humble/setup.bash` and the camera's virtualenv.
-Run each generic package's tests from its package directory with
+After `rbnx build` fetches the dependencies, run each generic package's tests from
+`rbnx-boot/cache/<repository-name>/` with
 `PYTHONPATH=.:rbnx-build/codegen/proto_gen:rbnx-build/codegen/robonix_mcp_types`
 and `rbnx-build/venv/bin/python -m unittest discover -s tests`.
 These tests use simulated SDKs/feedback, never issue CAN commands, and cannot

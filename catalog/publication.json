@@ -33,10 +33,6 @@
     "config/",
     "build.sh",
     "start.sh",
-    "services/service-object-detect-for-arm-rbnx/",
-    "services/service-grasp-planning-rbnx/",
-    "services/service-arm-manipulation-rbnx/",
-    "skills/skill-pick-rbnx/",
     "tests/",
     "scripts/check_standard_deployment.py"
   ],

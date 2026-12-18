@@ -1,2 +1,0 @@
-# Optional CPU ONNX inference only. Does not require PyTorch/CUDA.
-onnxruntime>=1.20,<2
