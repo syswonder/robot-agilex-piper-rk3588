@@ -1,6 +1,6 @@
 # AgileX Piper + Orbbec on RK3588
 
-Whole-robot package **`robonix.robot.agilex.piper_rk3588`**, version **0.3.0**.
+Whole-robot package **`robonix.robot.agilex.piper_rk3588`**, version **0.3.1**.
 Piper and Orbbec expose standard primitives to the unmodified generic detection,
 grasp-planning, manipulation and pick packages.
 
@@ -20,9 +20,13 @@ controller runs alongside it.
 | `pick` | [upstream](https://github.com/syswonder/skill-pick-rbnx) | Observe, detect, plan, grasp, retreat and verify |
 | `speech`, `audio_mic`, `audio_client_bridge` | retained voice packages | Optional operator voice interface |
 
-The four generic packages are included verbatim at the revisions in
-[catalog/upstream-lock.json](catalog/upstream-lock.json), with their original
-names and licenses. The [Piper URDF](urdf/piper.urdf), [body description](soma.yaml)
+Like the [Nova2 manifest](https://github.com/syswonder/robot-dobot-nova2/blob/main/robonix_manifest.yaml),
+the four generic packages use `url` + `branch` remote dependencies. Robonix fetches
+the original repositories into `rbnx-boot/cache/`; their source is not copied into
+this body repository. `branch: main` keeps the latest upstream fixes requested for
+this deployment; Nova2 currently uses the older `v0.2.0` tags.
+[catalog/upstream-lock.json](catalog/upstream-lock.json) records the tested commits,
+not an enforced runtime commit pin. Fresh fetches of `main` may resolve newer code. The [Piper URDF](urdf/piper.urdf), [body description](soma.yaml)
 and [root manifest](robonix_manifest.yaml) remain the whole-robot entry points.
 
 ## Install and build
@@ -60,9 +64,10 @@ Configure the private manifest and JSON files before boot:
 - Teach the observation target as six `joints_rad` with matching `joint_names`
   in `observation_pose.local.json`. Do not copy another arm's pose. `ready` is
   the only default named pose.
-- Configure an image-capable detector model and credential. Replace
-  `${DETECTOR_API_KEY}` in the private manifest or supply it through the
-  container environment. Configure Pilot separately.
+- Set `${VLM_BASE_URL}`, `${VLM_API_KEY}` and `${VLM_MODEL}` in the private
+  manifest or container environment, as in Nova2. The default detector needs an
+  image-capable model. Pilot and detector may use separate endpoints by editing
+  the private manifest.
 - Leave `place_locations.local.json` as `{}` for grasp-and-hold, or configure
   destinations using the generic skill's documentation.
 

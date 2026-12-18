@@ -2,7 +2,7 @@ manifestVersion: 1
 name: robonix-agilex-piper_rk3588
 catalog:
   name: robonix.robot.agilex.piper_rk3588
-  version: 0.3.0
+  version: 0.3.1
   description: AgileX Piper and Orbbec on RK3588 with standard camera/arm primitives
     and the unmodified generic pick pipeline.
   license: MulanPSL-2.0
@@ -34,9 +34,9 @@ system:
     listen: 127.0.0.1:50071
     log: info
     vlm:
-      upstream: https://api.deepseek.com/v1
-      api_key: <YOUR_LLM_API_KEY>
-      model: deepseek-v4-pro
+      upstream: ${VLM_BASE_URL}
+      api_key: ${VLM_API_KEY}
+      model: ${VLM_MODEL}
       api_format: openai
   liaison:
     listen: 0.0.0.0:50081
@@ -127,35 +127,39 @@ service:
     tencent_tts_region: ap-guangzhou
     default_speaker_provider_id: audio_client_bridge
 - name: object_detect_for_arm
-  path: services/service-object-detect-for-arm-rbnx
+  url: https://github.com/syswonder/service-object-detect-for-arm-rbnx.git
+  branch: main
   config:
     camera_provider_id: orbbec_camera
     camera_protocol: standard
     workcell_path: config/manipulation/workcell.yaml
     backend: vlm
-    vlm_base_url: https://api.openai.com/v1
-    vlm_api_key: ${DETECTOR_API_KEY}
-    vlm_model: <YOUR_VISION_MODEL>
+    vlm_base_url: ${VLM_BASE_URL}
+    vlm_api_key: ${VLM_API_KEY}
+    vlm_model: ${VLM_MODEL}
     vlm_timeout_s: 60
     camera_max_frame_age_s: 2
     max_frame_age_s: 3.0
     clock_skew_tolerance_s: 0.5
     min_confidence: 0.5
 - name: grasp_planning
-  path: services/service-grasp-planning-rbnx
+  url: https://github.com/syswonder/service-grasp-planning-rbnx.git
+  branch: main
   config:
     workcell_path: config/manipulation/workcell.yaml
     profiles_path: config/manipulation/grasp_profiles.yaml
     default_profile_id: tabletop
 - name: arm_manipulation
-  path: services/service-arm-manipulation-rbnx
+  url: https://github.com/syswonder/service-arm-manipulation-rbnx.git
+  branch: main
   config:
     arm_provider_id: piper_ctl
     workcell_path: config/manipulation/workcell.yaml
     motion_state_path: rbnx-boot/arm-manipulation/requests.json
 skill:
 - name: pick
-  path: skills/skill-pick-rbnx
+  url: https://github.com/syswonder/skill-pick-rbnx.git
+  branch: main
   config:
     object_detect_for_arm_provider_id: object_detect_for_arm
     grasp_planning_provider_id: grasp_planning

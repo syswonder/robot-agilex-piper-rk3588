@@ -5,9 +5,5 @@
   "primitives/primitive-audio-mic-rbnx",
   "primitives/primitive-audio-client-bridge-rbnx",
   "services/service-speech",
-  "yolo_npu",
-  "services/service-object-detect-for-arm-rbnx",
-  "services/service-grasp-planning-rbnx",
-  "services/service-arm-manipulation-rbnx",
-  "skills/skill-pick-rbnx"
+  "yolo_npu"
 ]

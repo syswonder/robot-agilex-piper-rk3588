@@ -2,7 +2,6 @@
 """Validate the portable package or the operator's local configuration, without hardware."""
 import argparse
 import json
-import hashlib
 from pathlib import Path
 import yaml
 
@@ -14,16 +13,20 @@ def check(local=False):
     manifest = yaml.safe_load(filename.read_text())
     assert manifest['catalog']['name'] == 'robonix.robot.agilex.piper_rk3588'
     packages = {entry['name']: entry for group in ('primitive', 'service', 'skill') for entry in manifest[group]}
-    expected = dict(object_detect_for_arm='services/service-object-detect-for-arm-rbnx',
-                    grasp_planning='services/service-grasp-planning-rbnx',
-                    arm_manipulation='services/service-arm-manipulation-rbnx', pick='skills/skill-pick-rbnx')
-    for name, path in expected.items():
-        assert packages[name]['path'] == path, f'Wrong dependency: {name}'
-        pin = json.loads((ROOT / 'catalog/upstream-lock.json').read_text())[Path(path).name]
-        for filename, digest in pin['files'].items():
-            assert hashlib.sha256((ROOT / path / filename).read_bytes()).hexdigest() == digest, f'Changed upstream source: {path}/{filename}'
+    expected = dict(object_detect_for_arm='service-object-detect-for-arm-rbnx',
+                    grasp_planning='service-grasp-planning-rbnx',
+                    arm_manipulation='service-arm-manipulation-rbnx', pick='skill-pick-rbnx')
+    revisions = json.loads((ROOT / 'catalog/upstream-lock.json').read_text())
+    for name, repo in expected.items():
+        entry = packages[name]
+        pin = revisions[repo]
+        assert entry['url'] == pin['source'], f'Wrong upstream: {name}'
+        assert entry['branch'] == pin['branch'] == 'main', f'Wrong revision: {name}'
+        assert 'path' not in entry, f'Generic dependency must use url: {name}'
+        assert len(pin['tested_commit']) == 40
     for entry in packages.values():
-        assert (ROOT / entry['path'] / 'package_manifest.yaml').is_file(), entry['path']
+        if 'path' in entry:
+            assert (ROOT / entry['path'] / 'package_manifest.yaml').is_file(), entry['path']
     assert not {'llm_detect', 'grasp_pose', 'roboarm_ik'} & packages.keys()
     assert not (ROOT / 'skills/skill-pick-vertical-grasp-piper-rbnx').exists()
     pick = packages['pick']['config']

@@ -6,6 +6,7 @@ artwork, deployment resolution and new-entry strictness use upstream functions.
 This does not assert that a remote default branch has been published.
 """
 import argparse
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -15,6 +16,8 @@ import yaml
 from catalog_common import ROOT, source_files
 
 PIN = '65cf91c32acb52e0ec72ff7ef4a003c02c78f00f'
+INDEX_PIN = 'd40b7a7164a93324156bbaa7cbd864bf0cf45ad2'
+INDEX_SHA256 = 'ec584c7cc193c3e22966df3479434f56820eae5ac5cd169a991a30971065788b'
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -85,12 +88,24 @@ def main():
     names = [e['name'] for e in entries]
     if len(set(names)) != len(names):
         raise SystemExit('Duplicate catalog names')
-    baseline = yaml.safe_load((args.catalog_source/'catalog.yaml').read_text())
-    existing = {e['name'] for key in ('packages','robots') for e in baseline[key]}
-    if existing.intersection(names):
-        raise SystemExit(f'Names already registered: {sorted(existing.intersection(names))}')
+    index = (root/'catalog/dependency-index.yaml').read_bytes()
+    if hashlib.sha256(index).hexdigest() != INDEX_SHA256:
+        raise SystemExit('Official dependency index snapshot checksum mismatch')
+    baseline = yaml.safe_load(index)
+    existing = {e['name']: e for key in ('packages', 'robots') for e in baseline[key]}
+    # An existing body may be updated at the same source location. Reject taking
+    # over an existing catalog identity from a different repository or path.
+    for entry in entries:
+        old = existing.get(entry['name'])
+        if old and (official.canonical_github_repo(old['repo']), old.get('path', '')) != (
+                official.canonical_github_repo(entry['repo']), entry.get('path', '')):
+            raise SystemExit(f'Catalog identity belongs to another source: {entry["name"]}')
     records = [official.collect_entry(e, set()) for e in entries]
-    official.annotate_deploy_dependencies(records)
+    # Resolve URL dependencies against the pinned official catalog, rather than
+    # pretending those upstream packages are bundled in this repository.
+    catalog_index = [dict(e, catalog_type='package') for e in baseline['packages']
+                     if e['name'] not in names]
+    official.annotate_deploy_dependencies(records + catalog_index)
     official.validate_deploy_dependency_paths(records)
     problems = [p for r in records for p in r.get('catalog_warnings', [])+r.get('deployment_warnings', [])+r.get('_artwork_problems', [])]
     if problems:
@@ -99,12 +114,12 @@ def main():
     by_path = {r.get('path'):r['name'] for r in records if r['catalog_type']=='package'}
     for r in records:
         for dep in r['deploy_dependencies']:
-            if dep['path'] not in by_path:
+            if not dep['repo'] and dep['path'] not in by_path:
                 raise SystemExit(f'Deployment dependency not checked: {dep["path"]}')
     # Whole-robot submissions may bundle dependencies without separately listing
     # them in the catalog. Validate this exact submission mode as well.
     robot_records = [r for r in records if r['catalog_type'] == 'robot']
-    official.annotate_deploy_dependencies(robot_records)
+    official.annotate_deploy_dependencies(robot_records + catalog_index)
     official.validate_deploy_dependency_paths(robot_records)
     robot_problems = [p for r in robot_records for p in r.get('deployment_warnings', [])]
     if robot_problems:
@@ -113,14 +128,14 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     (args.output/'catalog.additions.yaml').write_text(yaml.safe_dump(submission,sort_keys=False))
     report = {'status':'passed', 'scope':'local source with official strict new-entry rules',
-              'catalog_checker_commit':revision, 'remote_verified':False,
+              'catalog_checker_commit':revision, 'dependency_index_commit':INDEX_PIN, 'remote_verified':False,
               'repository_url_confirmed':'/OWNER/' not in args.repo,
-              'packages_checked':len(packages), 'robots':1, 'submitted_catalog_entries':1, 'deployment_dependencies':sum(len(r['deploy_dependencies']) for r in records),
+              'packages_checked':len(packages), 'remote_dependencies_indexed':sum(bool(d['repo']) for r in robot_records for d in r['deploy_dependencies']), 'robots':1, 'submitted_catalog_entries':1, 'deployment_dependencies':sum(len(r['deploy_dependencies']) for r in records),
               'files':len(files), 'warnings':problems,
               'contracts_source':str(args.robonix_source),
               'entries':[{k:v for k,v in r.items() if not k.startswith('_')} for r in records]}
     (args.output/'validation.json').write_text(json.dumps(report, indent=2, ensure_ascii=False)+'\n')
-    print(f'PASS: 1 whole-robot submission; {len(packages)} bundled packages checked; all dependency paths, metadata, contracts, IDL, transports and artwork pass.')
+    print(f'PASS: 1 whole-robot submission; {len(packages)} bundled packages checked; remote URLs indexed; dependency paths, metadata, contracts, IDL, transports and artwork pass.')
     print(f'Catalog additions and report: {args.output}')
     if '/OWNER/' in args.repo:
         print('Remote URL pending: replace OWNER by rerunning with --repo https://github.com/<owner>/<repo>.')

@@ -1,9 +1,14 @@
 # Package upstreams
 
-The four generic manipulation packages are vendored without source changes.
-`catalog/upstream-lock.json` records the source repository and full commit for each.
-Their original package names, provider IDs, contracts and licenses are preserved.
-They are included as whole-robot dependencies, not submitted as new standalone packages.
+The four generic manipulation packages are remote `url` + `branch` dependencies,
+following the Nova2 body manifest. Their source is not vendored or modified here.
+`catalog/upstream-lock.json` records each upstream URL, the selected `main` branch
+and the commit used for validation. This is provenance, not a runtime SHA lock:
+Robonix clones the branch into `rbnx-boot/cache/` and may reuse existing checkouts.
+Use the normal `rbnx update` workflow and revalidate before adopting later changes.
+The `v0.2.0` tags in Nova2 predate fixes already used by this deployment, so we
+retain `main` rather than downgrading. Original package identities and licenses
+remain upstream; only this body and its own primitives are changed by this PR.
 
 The Piper and Orbbec primitives retain their `.piper_rk3588` package identities and
 contain this deployment's standard interface adaptations. Piper owns one SDK/CAN
