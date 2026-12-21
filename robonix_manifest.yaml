@@ -2,7 +2,7 @@ manifestVersion: 1
 name: robonix-agilex-piper_rk3588
 catalog:
   name: robonix.robot.agilex.piper_rk3588
-  version: 0.3.1
+  version: 0.3.2
   description: AgileX Piper and Orbbec on RK3588 with standard camera/arm primitives
     and the unmodified generic pick pipeline.
   license: MulanPSL-2.0

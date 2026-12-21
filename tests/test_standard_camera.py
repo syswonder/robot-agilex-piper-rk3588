@@ -41,6 +41,7 @@ class CameraTests(unittest.TestCase):
             frame_id='camera_color_optical_frame', image_size=[128, 72], camera_key='left-calibrated')
         self.previous = pick_camera._node
         pick_camera._node = SimpleNamespace(snapshot=lambda: self.sample, config=dict(serial_number='test-camera-001'),
+            audit=lambda frame: None,
             K=np.array([[60.,0.,64.],[0.,60.,36.],[0.,0.,1.]]))
 
     def tearDown(self):
@@ -59,6 +60,20 @@ class CameraTests(unittest.TestCase):
         response = pick_camera.capture(require_depth=True)
         self.assertFalse(response['ok'])
         self.assertIn('MISSING_CAPABILITY', response['message'])
+
+
+    def test_audit_preserves_exact_exposure_without_payload_in_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            node = SimpleNamespace(config=dict(serial_number='test-camera', pick_audit_dir=directory))
+            pick_camera.SnapshotNode.audit(node, self.sample)
+            saved = list(Path(directory).glob('*.jpg'))
+            self.assertEqual(len(saved), 1)
+            self.assertEqual(saved[0].read_bytes(), base64.b64decode(self.sample['jpeg_base64']))
+            metadata = json.loads(saved[0].with_suffix('.json').read_text())
+            self.assertEqual(metadata['captured_at_unix_s'], self.sample['captured_at_unix_s'])
+            self.assertNotIn('jpeg_base64', metadata)
+            pick_camera.SnapshotNode.audit(node, self.sample)
+            self.assertEqual(len(list(Path(directory).glob('*.jpg'))), 1)
 
 
 if __name__ == '__main__':

@@ -8,3 +8,7 @@
 
 Third-party ROS drivers, models and SDK assets retain their existing licenses.
 Local credentials, calibration results, hardware serials and runtime journals are excluded.
+
+The bounded local IK evaluator, fixture grounding utility and acquisition audit
+are body-local adaptations documented in `docs/PICK_GROUNDING_AND_MOTION.md`.
+They do not modify the generic service/skill repositories.
