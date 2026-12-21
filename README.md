@@ -1,6 +1,6 @@
 # AgileX Piper + Orbbec on RK3588
 
-Whole-robot package **`robonix.robot.agilex.piper_rk3588`**, version **0.3.1**.
+Whole-robot package **`robonix.robot.agilex.piper_rk3588`**, version **0.3.2**.
 Piper and Orbbec expose standard primitives to the unmodified generic detection,
 grasp-planning, manipulation and pick packages.
 
@@ -81,6 +81,15 @@ install their dependencies and generate interfaces during build; no `migration/`
 directory, copied virtualenv or manually generated proto is needed. The camera
 ROS driver uses colcon, and ROS-linked primitive code uses a system-Python 3.10
 virtualenv. Generic services and skill use their original build scripts.
+
+## Motion preparation and pixel grounding
+
+Nearby Cartesian IK uses bounded local continuation with analytic Jacobians and
+independent reference-FK validation. The geometric tabletop profile uses observed
+closing direction and width. An optional deployment adapter grounds explicitly
+configured colored fixtures in actual pixels after VLM identity confirmation.
+See [configuration, tests and measured limits](docs/PICK_GROUNDING_AND_MOTION.md).
+The generic skill and services remain original remote dependencies.
 
 ## Grasp behavior
 

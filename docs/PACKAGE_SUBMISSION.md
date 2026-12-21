@@ -2,7 +2,7 @@
 
 Keep the existing name `robonix.robot.agilex.piper_rk3588`, source repository
 https://github.com/syswonder/robot-agilex-piper-rk3588 and root
-`robonix_manifest.yaml`. This update is version 0.3.1 of the existing body.
+`robonix_manifest.yaml`. This update is version 0.3.2 of the existing body.
 
 Generic manipulation packages use the Nova2-style `url` + `branch` remote
 dependencies, with original names and licenses. No copied generic source or Piper

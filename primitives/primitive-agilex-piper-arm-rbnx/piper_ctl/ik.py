@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MulanPSL-2.0
-# Adapted from the body repository's former roboarm_ik kinematics helper.
+# Adapted from the former roboarm_ik helper; bounded local continuation added here.
 from __future__ import annotations
 
 import json
@@ -11,7 +11,7 @@ from typing import Any
 from xml.etree import ElementTree
 
 import numpy as np
-from scipy.optimize import minimize
+from scipy.optimize import least_squares, minimize
 from scipy.spatial.transform import Rotation as R
 
 
@@ -112,6 +112,16 @@ class PiperRoboarmIk:
                 (np.deg2rad(lo), np.deg2rad(hi))
                 for lo, hi in DEFAULT_JOINT_LIMITS_DEG
             ]
+        from .local_kinematics import LocalKinematics
+        self.local = LocalKinematics(urdf_content, tip_link)
+        # Reference FK remains authoritative. Reject model disagreements before
+        # this accelerated evaluator can be used by any motion request.
+        for fraction in (.25, .5, .75):
+            joints = np.array([lo+(hi-lo)*fraction for lo, hi in self.joint_bounds])
+            fast, _ = self.local.evaluate(joints)
+            reference = self.chain.forward_kinematics(joints).matrix()
+            if not np.allclose(fast, reference, rtol=0, atol=1e-10):
+                raise ValueError('KINEMATICS_MISMATCH: accelerated FK differs from reference model')
 
     @staticmethod
     def _parse_joint_bounds(urdf_content: str) -> list[tuple[float, float]]:
@@ -155,6 +165,46 @@ class PiperRoboarmIk:
         tilt_term = (tilt_error / cls.tilt_tol_rad) ** 2
         yaw_term = (yaw_error / cls.yaw_tol_rad) ** 2
         return float(pos_term + tilt_term + yaw_term)
+
+    def solve_local_pose_matrix(self, target_pose_matrix, current_joints_rad):
+        """Continue a nearby path without restarting the general IK search.
+
+        Return None unless bounded numerical IK independently meets tighter
+        Cartesian tolerances and stays on the current joint branch. The caller
+        retains the general solver for nonlocal or unsuccessful continuations.
+        """
+        seed = np.asarray(current_joints_rad, dtype=float)
+        bounds = np.asarray(self.joint_bounds, dtype=float).T
+        if (seed.shape != (6,) or not np.all(np.isfinite(seed))
+                or np.any(seed < bounds[0]) or np.any(seed > bounds[1])):
+            return None
+        start = self.chain.forward_kinematics(seed).matrix()
+        target = np.asarray(target_pose_matrix, dtype=float)
+        if (np.linalg.norm(start[:3, 3] - target[:3, 3]) > .01
+                or R.from_matrix(target[:3, :3].T @ start[:3, :3]).magnitude() > np.deg2rad(5)):
+            return None
+
+        cached_joints = None
+        cached_value = None
+
+        def evaluate(joints):
+            nonlocal cached_joints, cached_value
+            if cached_joints is None or not np.array_equal(joints, cached_joints):
+                cached_value = self.local.residual_and_jacobian(joints, target)
+                cached_joints = joints.copy()
+            return cached_value
+
+        result = least_squares(lambda q: evaluate(q)[0], seed, jac=lambda q: evaluate(q)[1],
+                               bounds=bounds, max_nfev=12,
+                               ftol=1e-5, xtol=1e-5, gtol=1e-5)
+        actual = self.chain.forward_kinematics(result.x).matrix()
+        if (not result.success or not np.all(np.isfinite(result.x))
+                or np.max(np.abs(result.x - seed)) > .15
+                or np.linalg.norm(actual[:3, 3] - target[:3, 3]) > .0005
+                or R.from_matrix(target[:3, :3].T @ actual[:3, :3]).magnitude() > np.deg2rad(1)):
+            return None
+        return IkResult(True, result.x.copy(), float(np.dot(result.fun, result.fun)),
+                        'Bounded local continuation')
 
     def solve_pose_matrix(
         self,

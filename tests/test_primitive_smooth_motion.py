@@ -6,13 +6,15 @@ from types import SimpleNamespace
 import threading
 import time
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 import numpy as np
+from scipy.spatial.transform import Rotation
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'primitives/primitive-agilex-piper-arm-rbnx'))
-from piper_ctl.pick_adapter import PiperPickAdapter
 from piper_ctl.feedback_ros import FeedbackPublisher
+from piper_ctl.pick_adapter import PiperPickAdapter
+from piper_ctl.ik import PiperRoboarmIk
 
 
 class SmoothMotionTests(unittest.TestCase):
@@ -91,12 +93,21 @@ class SmoothMotionTests(unittest.TestCase):
         self.assertEqual(arm.operations['run']['state'], 'FAILED')
         arm.sdk.MotionCtrl_1.assert_called_once()
 
+    def test_precommand_stationary_feedback_is_never_success(self):
+        arm = self.adapter()
+        arm.timeout = .03
+        arm._ready.return_value['sampled_at_unix_s'] = time.time() - .1
+        arm._move('run', [np.zeros(6)], 8)
+        self.assertEqual(arm.operations['run']['state'], 'FAILED')
+        arm.sdk.MotionCtrl_1.assert_called_once()
+
     def test_ik_cache_requires_same_pose_and_same_seed(self):
         arm = self.adapter()
         arm.ik_cache = OrderedDict()
         arm.ik_cache_lock = threading.Lock()
         arm._pose = lambda value: np.asarray(value, dtype=float)
         arm.solver = Mock()
+        arm.solver.solve_local_pose_matrix.return_value = None
         arm.solver.solve_pose_matrix.return_value = SimpleNamespace(success=True, joints_rad=np.zeros(6))
         arm.solver.chain.forward_kinematics.return_value.matrix.return_value = np.eye(4)
         target = np.eye(4)
@@ -109,6 +120,66 @@ class SmoothMotionTests(unittest.TestCase):
         target[0, 3] = .001
         arm._ik(target, [.001]*6)
         self.assertEqual(arm.solver.solve_pose_matrix.call_count, 3)
+
+
+class LocalContinuationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.solver = PiperRoboarmIk(str(ROOT / 'urdf/piper.urdf'))
+        cls.seed = np.radians([0., 70., -75., 0., 45., 0.])
+
+    def test_nearby_solution_preserves_pose_tolerances_and_joint_branch(self):
+        target = self.solver.chain.forward_kinematics(self.seed).matrix()
+        target[2, 3] += .005
+        result = self.solver.solve_local_pose_matrix(target, self.seed)
+        self.assertIsNotNone(result)
+        actual = self.solver.chain.forward_kinematics(result.joints_rad).matrix()
+        self.assertLessEqual(np.linalg.norm(actual[:3,3]-target[:3,3]), .0005)
+        self.assertLessEqual(Rotation.from_matrix(target[:3,:3].T@actual[:3,:3]).magnitude(), np.deg2rad(1))
+        self.assertLessEqual(np.max(np.abs(result.joints_rad-self.seed)), .15)
+
+    def test_large_translation_and_rotation_require_general_solver(self):
+        target = self.solver.chain.forward_kinematics(self.seed).matrix()
+        target[2, 3] += .02
+        self.assertIsNone(self.solver.solve_local_pose_matrix(target, self.seed))
+        target = self.solver.chain.forward_kinematics(self.seed).matrix()
+        target[:3,:3] = target[:3,:3] @ Rotation.from_euler('z', 10, degrees=True).as_matrix()
+        self.assertIsNone(self.solver.solve_local_pose_matrix(target, self.seed))
+
+    def test_out_of_bounds_seed_is_never_accepted(self):
+        target = self.solver.chain.forward_kinematics(self.seed).matrix()
+        invalid = self.seed.copy()
+        invalid[0] = 100.
+        self.assertIsNone(self.solver.solve_local_pose_matrix(target, invalid))
+
+    def test_nonconvergence_falls_back_even_at_exact_pose(self):
+        target = self.solver.chain.forward_kinematics(self.seed).matrix()
+        result = SimpleNamespace(success=False, x=self.seed, fun=np.zeros(6))
+        with patch('piper_ctl.ik.least_squares', return_value=result):
+            self.assertIsNone(self.solver.solve_local_pose_matrix(target, self.seed))
+
+    def test_compiled_fk_matches_reference_at_random_joint_positions(self):
+        rng = np.random.default_rng(20261221)
+        bounds = np.array(self.solver.joint_bounds)
+        for _ in range(100):
+            joints = rng.uniform(bounds[:,0], bounds[:,1])
+            actual, _ = self.solver.local.evaluate(joints)
+            expected = self.solver.chain.forward_kinematics(joints).matrix()
+            np.testing.assert_allclose(actual, expected, rtol=0, atol=1e-10)
+
+    def test_analytic_jacobian_matches_independent_finite_difference(self):
+        rng = np.random.default_rng(20261221)
+        for _ in range(15):
+            joints = self.seed + rng.normal(0, .05, 6)
+            target = self.solver.chain.forward_kinematics(self.seed).matrix()
+            _, analytic = self.solver.local.residual_and_jacobian(joints, target)
+            columns = []
+            for i in range(6):
+                step = np.zeros(6); step[i] = 1e-6
+                hi, _ = self.solver.local.residual_and_jacobian(joints+step, target)
+                lo, _ = self.solver.local.residual_and_jacobian(joints-step, target)
+                columns.append((hi-lo)/2e-6)
+            np.testing.assert_allclose(analytic, np.array(columns).T, rtol=1e-5, atol=1e-5)
 
 
 if __name__ == '__main__':

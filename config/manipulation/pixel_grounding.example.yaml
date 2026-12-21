@@ -1,0 +1,17 @@
+# Local deployment adapter, not a modification of a generic package.
+# Only configured color fixtures get pixel refinement; VLM still confirms identity.
+upstream_base_url: https://your-vision-endpoint.example/v1
+request_timeout_s: 75
+expected_image_size: [1280, 720]
+audit_dir: run-logs/grounding-audit
+profiles:
+  carrot:
+    aliases: ['胡萝卜', '萝卜', 'carrot']
+    hsv_ranges:
+      - [[0, 110, 65], [30, 255, 255]]
+      - [[150, 110, 65], [179, 255, 255]]
+    roi_px: [300, 220, 1050, 715]
+    min_area_px: 600
+    max_area_px: 50000
+    min_aspect_ratio: 1.2
+    max_center_disagreement_px: 180

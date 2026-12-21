@@ -1,7 +1,7 @@
 manifestVersion: 1
 package:
   name: robonix.primitive.agilex.piper.arm.piper_rk3588
-  version: 0.2.0
+  version: 0.2.1
   vendor: robonix
   description: Serial-bound Piper arm and gripper with standard measured RPCs
   license: Apache-2.0 AND MulanPSL-2.0

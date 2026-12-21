@@ -262,7 +262,9 @@ class PiperPickAdapter:
             if cached is not None:
                 self.ik_cache.move_to_end(key)
                 return cached.copy()
-        result = self.solver.solve_pose_matrix(target, current_joints_rad=joints, init_joints_rad=joints, attempts=5, maxiter=100)
+        result = self.solver.solve_local_pose_matrix(target, joints)
+        if result is None:
+            result = self.solver.solve_pose_matrix(target, current_joints_rad=joints, init_joints_rad=joints, attempts=5, maxiter=100)
         actual = self.solver.chain.forward_kinematics(result.joints_rad).matrix()
         dp = np.linalg.norm(actual[:3,3]-target[:3,3])
         angle = Rotation.from_matrix(actual[:3,:3].T @ target[:3,:3]).magnitude()
@@ -298,6 +300,7 @@ class PiperPickAdapter:
         return self._start([target], request['speed_scale'], request.get('deadline_unix_s'))
 
     def native_move_pose(self, request):
+        prepared_at = time.monotonic()
         speed=self._speed(request['speed_scale'])
         current=self._ready()
         start=deepcopy(current['pose']); target=request['pose']; self._pose(target)
@@ -313,6 +316,8 @@ class PiperPickAdapter:
             p=deepcopy(target)
             p['position_m']=(np.asarray(start['position_m'])+(np.asarray(target['position_m'])-start['position_m'])*index/count).tolist()
             joints=self._ik(p,joints); route.append(joints)
+        logging.getLogger(__name__).info('Prepared %s motion: points=%d ik_prepare_ms=%.1f',
+                                        request['path'], len(route), (time.monotonic()-prepared_at)*1000)
         return self._start(route, request['speed_scale'], request.get('deadline_unix_s'))
 
     def _start(self, route, speed_scale, deadline_unix_s=None):
@@ -332,6 +337,7 @@ class PiperPickAdapter:
             return deepcopy(self.operations[run_id])
 
     def _move(self, run_id, route, speed):
+        started_at = time.monotonic()
         result=dict(state='SUCCEEDED',message='Measured joint arrival')
         deadline=time.monotonic()+self.timeout
         try:
@@ -364,12 +370,11 @@ class PiperPickAdapter:
                 while True:
                     with self.sample_condition:
                         if self.cancel.is_set(): raise InterruptedError('Motion canceled')
-                        self.sample_condition.wait(.05)
-                        if self.cancel.is_set(): raise InterruptedError('Motion canceled')
                         state=self._ready()
-                    if state['sampled_at_unix_s']>sent+.2 and state['stationary'] and max(abs(np.asarray(state['joints_rad'])-target))<=math.radians(.5):
-                        break
-                    if time.monotonic()>deadline: raise TimeoutError('Measured arrival timed out')
+                        if state['sampled_at_unix_s']>sent+.2 and state['stationary'] and max(abs(np.asarray(state['joints_rad'])-target))<=math.radians(.5):
+                            break
+                        if time.monotonic()>deadline: raise TimeoutError('Measured arrival timed out')
+                        self.sample_condition.wait(min(.05, max(0., deadline-time.monotonic())))
         except InterruptedError as error:
             result=dict(state='CANCELED',message=str(error))
         except Exception as error:
@@ -380,6 +385,8 @@ class PiperPickAdapter:
         finally:
             with self.lock:
                 self.operations[run_id].update(result); self.active=None
+            logging.getLogger(__name__).info('Motion complete: run_id=%s state=%s points=%d elapsed_ms=%.1f',
+                run_id, result['state'], len(route), (time.monotonic()-started_at)*1000)
 
     def native_motion_status(self, request):
         with self.lock:

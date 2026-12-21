@@ -84,6 +84,26 @@ class SnapshotNode(Node):
         return {**frame,'age_s':age}
 
 
+    def audit(self, frame):
+        """Keep the actual exposure used for a detection, never every video frame."""
+        directory = self.config.get('pick_audit_dir', '')
+        if not directory:
+            return
+        root = Path(directory)
+        root.mkdir(parents=True, exist_ok=True)
+        name = str(int(frame['captured_at_unix_s'] * 1e9))
+        image = root / (name + '.jpg')
+        if not image.exists():
+            image.write_bytes(base64.b64decode(frame['jpeg_base64']))
+            metadata = {k: v for k, v in frame.items() if k != 'jpeg_base64'}
+            metadata['sensor_id'] = self.config['serial_number']
+            image.with_suffix('.json').write_text(json.dumps(metadata, indent=2))
+            # Bounded local diagnostic history. Do not retain a video recording.
+            for old in sorted(root.glob('*.jpg'))[:-100]:
+                old.unlink(missing_ok=True)
+                old.with_suffix('.json').unlink(missing_ok=True)
+
+
 app=FastMCP('calibrated-camera',transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False))
 _node=None
 _executor=None
@@ -109,6 +129,7 @@ def capture(require_depth: bool = False) -> dict:
         if require_depth:
             raise ValueError('MISSING_CAPABILITY: this planar calibration has no exposure-time depth extrinsics')
         data=_node.snapshot()
+        _node.audit(data)
         image=cv2.imdecode(np.frombuffer(base64.b64decode(data['jpeg_base64']),np.uint8),cv2.IMREAD_COLOR)
         if image is None: raise ValueError('INVALID_OBSERVATION: color decode failed')
         sec=int(data['captured_at_unix_s'])

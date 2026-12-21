@@ -34,7 +34,10 @@
     "build.sh",
     "start.sh",
     "tests/",
-    "scripts/check_standard_deployment.py"
+    "scripts/check_standard_deployment.py",
+    "tools/pixel_grounding/",
+    "scripts/boot_with_grounding.py",
+    "docs/PICK_GROUNDING_AND_MOTION.md"
   ],
   "exclude": [
     "yolo_npu/models/*.onnx",
